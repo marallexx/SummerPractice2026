@@ -135,7 +135,7 @@ export default function App() {
           </Select>
         </Card>
 
-        <Card title={`Панель управления'}`} bordered={false} style={{ borderRadius: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}>
+        <Card title={`Панель управления`} bordered={false} style={{ borderRadius: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}>
           <Tabs defaultActiveKey="1">
             <Tabs.TabPane tab="Студенты" key="1">
               <Table dataSource={students} columns={studentColumns} rowKey="id" pagination={false} locale={{ emptyText: 'Нет доступных студентов' }} />

@@ -25,7 +25,7 @@ public class UserController {
     public List<UserDto> getAllUsers() {
         List<UserDto> users = new ArrayList<>();
 
-        users.add(new UserDto(1337L, "Глобальный Администратор", Role.ADMIN));
+        users.add(new UserDto(1337L, "Администратор", Role.ADMIN));
 
         teacherRepository.findAll().forEach(t ->
                 users.add(new UserDto(t.getId(), t.getFio() + " (Преподаватель)", Role.TEACHER))
