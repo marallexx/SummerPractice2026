@@ -7,16 +7,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 public class MaralexApplication {
 
-	private static Initializer initializer;
-
-	@Autowired
-	public void setInitialLoader(Initializer initializer) {
-		MaralexApplication.initializer = initializer;
-	}
-
 	public static void main(String[] args) {
 		SpringApplication.run(MaralexApplication.class, args);
-		initializer.initial();
 	}
 
 }
