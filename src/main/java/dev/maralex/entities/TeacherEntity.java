@@ -7,6 +7,21 @@ import java.util.List;
 @Table(name = "teachers")
 public class TeacherEntity {
 
+    public TeacherEntity(Long id, String fio, String phoneNumber, List<GroupEntity> groups) {
+        this.id = id;
+        this.fio = fio;
+        this.phoneNumber = phoneNumber;
+        this.groups = groups;
+    }
+
+    public TeacherEntity(Long id, String fio, String phoneNumber) {
+        this.id = id;
+        this.fio = fio;
+        this.phoneNumber = phoneNumber;
+    }
+
+    public TeacherEntity() { }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -25,22 +40,9 @@ public class TeacherEntity {
     )
     private List<GroupEntity> groups;
 
-    public TeacherEntity(Long id, String fio, String phoneNumber, List<GroupEntity> groups) {
-        this.id = id;
-        this.fio = fio;
-        this.phoneNumber = phoneNumber;
-        this.groups = groups;
-    }
-
-    public TeacherEntity(Long id, String fio, String phoneNumber) {
-        this.id = id;
-        this.fio = fio;
-        this.phoneNumber = phoneNumber;
-    }
-
-    public TeacherEntity() {
-
-    }
+    @OneToOne(cascade = CascadeType.ALL)
+    @JoinColumn(name = "user_id", referencedColumnName = "id")
+    private UserEntity user;
 
     public void setId(Long id) {
         this.id = id;
@@ -81,4 +83,8 @@ public class TeacherEntity {
     public List<GroupEntity> getGroups() {
         return groups;
     }
+
+    public UserEntity getUser() { return user; }
+
+    public void setUser(UserEntity user) { this.user = user; }
 }

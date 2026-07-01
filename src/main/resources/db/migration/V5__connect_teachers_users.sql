@@ -1,0 +1,6 @@
+ALTER TABLE teachers
+ADD COLUMN user_id BIGINT UNIQUE;
+
+ALTER TABLE teachers
+ADD CONSTRAINT fk_teachers_users
+FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;

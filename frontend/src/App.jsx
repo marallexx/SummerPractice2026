@@ -1,172 +1,394 @@
 import React, { useState, useEffect } from 'react';
-import { Table, Select, Card, Button, Modal, Form, Input, message, Spin, Tabs } from 'antd';
+import { Card, Button, Form, Input, Select, message, Spin, Space, Divider, Typography } from 'antd';
+import { LogoutOutlined, PlusOutlined, DeleteOutlined } from '@ant-design/icons';
 import axios from 'axios';
 
+const { Text, Title } = Typography;
+
+const API_AUTH = 'http://localhost:8080/api/auth';
 const API_BASE = 'http://localhost:8080/api/v1';
 
-export default function App() {
-  const [users, setUsers] = useState([]);
-  const [currentUser, setCurrentUser] = useState(null);
-  const [students, setStudents] = useState([]);
-  const [teachers, setTeachers] = useState([]); // Новое состояние для учителей
-  const [loading, setLoading] = useState(true);
+// Настройка глобального времени отображения алертов на 4 секунды
+message.config({
+  duration: 4,
+  maxCount: 3,
+});
 
-  const [isStudentModalOpen, setIsStudentModalOpen] = useState(false);
-  const [isTeacherModalOpen, setIsTeacherModalOpen] = useState(false);
-  const [editingStudent, setEditingStudent] = useState(null);
-  const [editingTeacher, setEditingTeacher] = useState(null);
+// Настройка Axios инстанса с интерцепторами для автоматического Refresh Token
+const api = axios.create({ baseURL: API_BASE });
 
-  const [studentForm] = Form.useForm();
-  const [teacherForm] = Form.useForm();
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('accessToken');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+}, (error) => Promise.reject(error));
 
-  const fetchUsers = async () => {
-    try {
-      const response = await axios.get(`${API_BASE}/users`);
-      const data = response.data || [];
-      setUsers(data);
-      if (data.length > 0) {
-        setCurrentUser(data[0]);
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const originalRequest = error.config;
+    if (error.response?.status === 401 && !originalRequest._retry) {
+      originalRequest._retry = true;
+      try {
+        const refreshToken = localStorage.getItem('refreshToken');
+        const res = await axios.post(`${API_AUTH}/refresh`, { refreshToken });
+        const { accessToken } = res.data;
+        localStorage.setItem('accessToken', accessToken);
+        originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+        return api(originalRequest);
+      } catch (refreshError) {
+        localStorage.clear();
+        window.location.reload();
+        return Promise.reject(refreshError);
       }
-    } catch (error) {
-      message.error('Не удалось загрузить пользователей');
+    }
+    return Promise.reject(error);
+  }
+);
+
+export default function App() {
+  // Экраны: 'REGISTER' | 'PROFILE_SETUP' | 'MAIN'
+  const [screen, setScreen] = useState('REGISTER');
+  const [loading, setLoading] = useState(false);
+
+  // Данные текущей сессии
+  const [userRole, setUserRole] = useState('');
+  const [username, setUsername] = useState('');
+  const [userEmail, setUserEmail] = useState('');
+  const [profileData, setProfileData] = useState(null);
+
+  // Списки для отображения в интерфейсе
+  const [students, setStudents] = useState([]);
+  const [teachers, setTeachers] = useState([]);
+
+  // Дополнительные состояния для формы учителя
+  const [tempGroups, setTempGroups] = useState([]);
+  const [groupInput, setGroupInput] = useState('');
+  const [selectedGroup, setSelectedGroup] = useState('');
+
+  const [mainForm] = Form.useForm();
+
+  // Регулярное выражение для пароля: минимум 5 символов, заглавная, строчная английские буквы, цифра
+  const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[a-zA-Z\d]{5,}$/;
+
+  // Проверка сессии при перезагрузке
+  useEffect(() => {
+    const token = localStorage.getItem('accessToken');
+    const savedRole = localStorage.getItem('userRole');
+    const savedUsername = localStorage.getItem('username');
+    const savedEmail = localStorage.getItem('userEmail');
+    if (token && savedRole) {
+      setUserRole(savedRole);
+      setUsername(savedUsername || '');
+      setUserEmail(savedEmail || '');
+      setScreen('MAIN');
+      fetchMainData(savedRole);
+    }
+  }, []);
+
+  const fetchMainData = async (role) => {
+    try {
+      if (role === 'STUDENT') {
+        const resStud = await api.get('/students');
+        setStudents(resStud.data || []);
+        const resTeach = await api.get('/teachers');
+        setTeachers(resTeach.data || []);
+
+        const currentStudent = resStud.data?.find(s => s.id !== null);
+        if (currentStudent) {
+          setProfileData(currentStudent);
+          mainForm.setFieldsValue(currentStudent);
+        }
+      } else if (role === 'TEACHER') {
+        const resTeach = await api.get('/teachers');
+        setTeachers(resTeach.data || []);
+        const currentTeacher = resTeach.data?.[0];
+        if (currentTeacher) {
+          setProfileData(currentTeacher);
+          mainForm.setFieldsValue(currentTeacher);
+          if (currentTeacher.groupNames?.length > 0) {
+            setSelectedGroup(currentTeacher.groupNames[0]);
+          }
+        }
+        const resStud = await api.get('/students');
+        setStudents(resStud.data || []);
+      }
+    } catch (e) {
+      message.error('Ошибка загрузки данных списков');
+    }
+  };
+
+  const handleRegister = async (values) => {
+    if (values.password !== values.confirmPassword) {
+      return message.error('Пароли не совпадают!');
+    }
+    if (!PASSWORD_REGEX.test(values.password)) {
+      return message.error('Пароль не удовлетворяет требованиям безопасности!');
+    }
+
+    setLoading(true);
+    try {
+      // 1. Регистрация аккаунта (передаем email на бэкенд)
+      await axios.post(`${API_AUTH}/register`, {
+        username: values.username,
+        email: values.email,
+        password: values.password,
+        role: values.role
+      });
+
+      // 2. Автоматический Логин
+      const loginRes = await axios.post(`${API_AUTH}/login`, {
+        username: values.username,
+        password: values.password
+      });
+
+      localStorage.setItem('accessToken', loginRes.data.accessToken);
+      localStorage.setItem('refreshToken', loginRes.data.refreshToken);
+      localStorage.setItem('userRole', values.role);
+      localStorage.setItem('username', values.username);
+      localStorage.setItem('userEmail', values.email);
+
+      setUserRole(values.role);
+      setUsername(values.username);
+      setUserEmail(values.email);
+      message.success('Аккаунт создан! Заполните данные профиля.');
+      setScreen('PROFILE_SETUP');
+    } catch (e) {
+      message.error(e.response?.data?.message || 'Ошибка регистрации');
     } finally {
       setLoading(false);
     }
   };
 
-  const fetchData = async (user) => {
-    if (!user) return;
-    const reqKey = { params: { Role: user.role, UserId: user.id } };
-
+  const handleProfileSetup = async (values) => {
+    setLoading(true);
     try {
-      const res = await axios.get(`${API_BASE}/students`, reqKey);
-      setStudents(res.data || []);
+      if (userRole === 'STUDENT') {
+        await api.put('/students/0', { fio: values.fio, phoneNumber: values.phoneNumber });
+      } else if (userRole === 'TEACHER') {
+        await api.put('/teachers/0', {
+          fio: values.fio,
+          phoneNumber: values.phoneNumber,
+          groupNames: tempGroups
+        });
+      }
+      message.success('Профиль успешно сохранен!');
+      setScreen('MAIN');
+      fetchMainData(userRole);
     } catch (e) {
-      setStudents([]);
+      message.error('Не удалось сохранить профиль');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleUpdateMainProfile = async (values) => {
+    if (values.password && !PASSWORD_REGEX.test(values.password)) {
+      return message.error('Новый пароль не удовлетворяет требованиям безопасности!');
+    }
+    if (values.password !== values.confirmPassword) {
+      return message.error('Новые пароли не совпадают!');
     }
 
     try {
-      const res = await axios.get(`${API_BASE}/teachers`, reqKey);
-      setTeachers(res.data || []);
+      if (userRole === 'STUDENT') {
+        const updated = await api.put(`/students/${profileData?.id || 0}`, {
+          ...profileData,
+          fio: values.fio,
+          phoneNumber: values.phoneNumber
+        });
+        setProfileData(updated.data);
+        message.success('Личные данные студента обновлены');
+      } else if (userRole === 'TEACHER') {
+        const updated = await api.put(`/teachers/${profileData?.id || 0}`, {
+          ...profileData,
+          fio: values.fio,
+          phoneNumber: values.phoneNumber
+        });
+        setProfileData(updated.data);
+        message.success('Личные данные преподавателя обновлены');
+      }
     } catch (e) {
-      setTeachers([]);
+      message.error('Ошибка при обновлении данных');
     }
   };
 
-  useEffect(() => { fetchUsers(); }, []);
-  useEffect(() => { if (currentUser) fetchData(currentUser); }, [currentUser]);
+  const handleLogout = () => {
+    localStorage.clear();
+    setScreen('REGISTER');
+    setUserRole('');
+    setUserEmail('');
+    setProfileData(null);
+    setStudents([]);
+    setTeachers([]);
+    setTempGroups([]);
+    window.location.reload();
+  };
 
-  const handleUpdateStudent = async (values) => {
-    try {
-      await axios.put(`${API_BASE}/students`,
-        { ...editingStudent, ...values },
-        { params: { mockRole: currentUser.role, mockUserId: currentUser.id } }
-      );
-      message.success('Данные студента обновлены');
-      setIsStudentModalOpen(false);
-      fetchData(currentUser);
-    } catch (error) {
-      message.error('Ошибка: ' + (error.response?.data?.message || error.message));
+  const addGroupTag = () => {
+    if (groupInput.trim() && !tempGroups.includes(groupInput.trim())) {
+      setTempGroups([...tempGroups, groupInput.trim()]);
+      setGroupInput('');
     }
   };
 
-  const handleUpdateTeacher = async (values) => {
-    try {
-      const groupNames = values.groupNames ? values.groupNames.split(',').map(g => g.trim()) : [];
-      await axios.put(`${API_BASE}/teachers`,
-        { ...editingTeacher, ...values, groupNames },
-        { params: { mockRole: currentUser.role, mockUserId: currentUser.id } }
-      );
-      message.success('Данные преподавателя обновлены');
-      setIsTeacherModalOpen(false);
-      fetchData(currentUser);
-    } catch (error) {
-      message.error('Ошибка: ' + (error.response?.data?.message || error.message));
-    }
+  const removeGroupTag = (gName) => {
+    setTempGroups(tempGroups.filter(g => g !== gName));
   };
 
-  const studentColumns = [
-    { title: 'ID', dataIndex: 'id', key: 'id', width: 60 },
-    { title: 'ФИО', dataIndex: 'fio', key: 'fio' },
-    { title: 'Группа', dataIndex: 'groupName', key: 'groupName' },
-    { title: 'Телефон', dataIndex: 'phoneNumber', key: 'phoneNumber' },
-    {
-      title: 'Действия', key: 'actions', width: 120,
-      render: (_, r) => <Button type="link" onClick={() => {
-        setEditingStudent(r);
-        studentForm.setFieldsValue(r);
-        setIsStudentModalOpen(true);
-      }}>Редактировать</Button>
-    }
-  ];
-
-  const teacherColumns = [
-    { title: 'ID', dataIndex: 'id', key: 'id', width: 60 },
-    { title: 'ФИО', dataIndex: 'fio', key: 'fio' },
-    { title: 'Группы', dataIndex: 'groupNames', key: 'groupNames', render: (gn) => gn?.join(', ') || '—' },
-    { title: 'Телефон', dataIndex: 'phoneNumber', key: 'phoneNumber' },
-    {
-      title: 'Действия', key: 'actions', width: 120,
-      render: (_, r) => <Button type="link" onClick={() => {
-        setEditingTeacher(r);
-        teacherForm.setFieldsValue({ ...r, groupNames: r.groupNames?.join(', ') });
-        setIsTeacherModalOpen(true);
-      }}>Редактировать</Button>
-    }
-  ];
-
-  if (loading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
-        <Spin size="large" tip="Загрузка приложения..." />
-      </div>
-    );
-  }
+  const renderUserRow = (fio, nick, roleLabel) => (
+    <div key={nick + fio} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid #f0f0f0' }}>
+      <Space direction="vertical" size={0}>
+        <Text strong>{fio}</Text>
+        <Text type="secondary" style={{ fontSize: '12px' }}>{nick}</Text>
+      </Space>
+      <Text style={{ backgroundColor: '#f0f2f5', padding: '4px 10px', borderRadius: '6px', fontSize: '13px' }}>{roleLabel}</Text>
+    </div>
+  );
 
   return (
-    <div style={{ display: 'flex', justifyContent: 'center', backgroundColor: '#f9f9f9', minHeight: '100vh', padding: '40px 16px' }}>
-      <div style={{ width: '100%', maxWidth: '760px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div style={{ display: 'flex', justifyContent: 'center', backgroundColor: '#f4f6f9', minHeight: '100vh', padding: '40px 16px' }}>
+      <div style={{ width: '100%', maxWidth: '520px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
 
-        <Card title="Выберите пользователя:" bordered={false} style={{ borderRadius: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}>
-          <Select style={{ width: '100%' }} value={currentUser ? users.indexOf(currentUser) : undefined} onChange={(idx) => setCurrentUser(users[idx])}>
-            {users.map((u, i) => (
-              <Select.Option key={i} value={i}>{u.fio} — Роль: <b>{u.role}</b></Select.Option>
-            ))}
-          </Select>
-        </Card>
+        {/* ЭКРАН 1: РЕГИСТРАЦИЯ */}
+        {screen === 'REGISTER' && (
+          <Card title={<Title level={3} style={{ textAlign: 'center', margin: 0 }}>Регистрация</Title>} bordered={false} style={{ borderRadius: '16px', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}>
+            <Form layout="vertical" onFinish={handleRegister} requiredMark={false}>
+              <Form.Item label="Имя пользователя" name="username" rules={[{ required: true, message: 'Введите логин' }]}><Input placeholder="username" /></Form.Item>
+              <Form.Item label="Email" name="email" rules={[{ required: true, type: 'email', message: 'Введите корректный email' }]}><Input placeholder="example@mail.com" /></Form.Item>
+              <Form.Item
+                label="Пароль"
+                name="password"
+                extra="Минимум 5 символов, заглавная и строчная латинские буквы, 1 цифра"
+                rules={[{ required: true, message: 'Введите пароль' }]}
+              >
+                <Input.Password placeholder="••••••••" />
+              </Form.Item>
+              <Form.Item label="Повторите пароль" name="confirmPassword" rules={[{ required: true, message: 'Повторите пароль' }]}><Input.Password placeholder="••••••••" /></Form.Item>
+              <Form.Item label="Выберите роль" name="role" rules={[{ required: true, message: 'Выберите вашу роль' }]}>
+                <Select placeholder="Не выбрано">
+                  <Select.Option value="STUDENT">Студент</Select.Option>
+                  <Select.Option value="TEACHER">Преподаватель</Select.Option>
+                </Select>
+              </Form.Item>
+              <Form.Item style={{ marginBottom: 0 }}><Button type="primary" htmlType="submit" block loading={loading}>Зарегистрироваться</Button></Form.Item>
+            </Form>
+          </Card>
+        )}
 
-        <Card title={`Панель управления`} bordered={false} style={{ borderRadius: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}>
-          <Tabs defaultActiveKey="1">
-            <Tabs.TabPane tab="Студенты" key="1">
-              <Table dataSource={students} columns={studentColumns} rowKey="id" pagination={false} locale={{ emptyText: 'Нет доступных студентов' }} />
-            </Tabs.TabPane>
+        {/* ЭКРАН 2: ЗАПОЛНЕНИЕ ДАННЫХ ПРОФИЛЯ */}
+        {screen === 'PROFILE_SETUP' && (
+          <Card title={<Title level={4} style={{ margin: 0 }}>Заполнение профиля ({userRole === 'STUDENT' ? 'Студент' : 'Преподаватель'})</Title>} bordered={false} style={{ borderRadius: '16px', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}>
+            <Form layout="vertical" onFinish={handleProfileSetup}>
+              <Form.Item label="ФИО" name="fio" rules={[{ required: true, message: 'Введите ФИО' }]}><Input placeholder="Иванов Иван Иванович" /></Form.Item>
+              <Form.Item label="Номер телефона" name="phoneNumber" rules={[{ required: true, message: 'Введите номер телефона' }]}><Input placeholder="+79991112233" /></Form.Item>
 
-            {(currentUser?.role === 'ADMIN' || currentUser?.role === 'TEACHER') && (
-              <Tabs.TabPane tab="Преподаватели" key="2">
-                <Table dataSource={teachers} columns={teacherColumns} rowKey="id" pagination={false} locale={{ emptyText: 'Нет доступных преподавателей' }} />
-              </Tabs.TabPane>
+              {userRole === 'TEACHER' && (
+                <Form.Item label="Список групп, в которых ведёте занятия">
+                  <Space.Compact style={{ width: '100%', marginBottom: '8px' }}>
+                    <Input value={groupInput} onChange={e => setGroupInput(e.target.value)} placeholder="Например: ИФСТ-31" onPressEnter={addGroupTag} />
+                    <Button type="primary" icon={<PlusOutlined />} onClick={addGroupTag}>Добавить</Button>
+                  </Space.Compact>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px' }}>
+                    {tempGroups.map(g => (
+                      <span key={g} style={{ background: '#e6f7ff', border: '1px solid #91d5ff', padding: '4px 8px', borderRadius: '4px', fontSize: '13px' }}>
+                        {g} <DeleteOutlined style={{ color: '#ff4d4f', marginLeft: '6px', cursor: 'pointer' }} onClick={() => removeGroupTag(g)} />
+                      </span>
+                    ))}
+                  </div>
+                </Form.Item>
+              )}
+
+              <Form.Item style={{ marginBottom: 0, marginTop: '16px' }}><Button type="primary" htmlType="submit" block loading={loading}>Сохранить данные</Button></Form.Item>
+            </Form>
+          </Card>
+        )}
+
+        {/* ЭКРАН 3: ОСНОВНАЯ СТРАНИЦА ПРИЛОЖЕНИЯ */}
+        {screen === 'MAIN' && (
+          <>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Space direction="vertical" size={0}>
+                <Text type="secondary">Вы вошли как: <b>{username}</b> ({userRole})</Text>
+                <Text type="secondary" style={{ fontSize: '12px' }}>Email: {userEmail}</Text>
+              </Space>
+              <Button type="text" danger icon={<LogoutOutlined />} onClick={handleLogout}>Выйти</Button>
+            </div>
+
+            {/* Карточка 1: Редактирование профиля */}
+            <Card title="Личный кабинет" bordered={false} style={{ borderRadius: '16px', boxShadow: '0 4px 12px rgba(0,0,0,0.04)' }}>
+              <Form form={mainForm} layout="vertical" onFinish={handleUpdateMainProfile}>
+                <Form.Item label="ФИО" name="fio" rules={[{ required: true }]}><Input /></Form.Item>
+                <Form.Item label="Номер телефона" name="phoneNumber"><Input /></Form.Item>
+
+                <Form.Item label="Email (Нельзя изменить)">
+                  <Input value={userEmail} disabled style={{ color: '#000', background: '#f5f5f5' }} />
+                </Form.Item>
+
+                {userRole === 'STUDENT' && (
+                  <Form.Item label="Ваша группа (Задаётся администратором)">
+                    <Input value={profileData?.groupName || 'Группа не назначена'} disabled style={{ color: '#000', background: '#f5f5f5' }} />
+                  </Form.Item>
+                )}
+
+                {userRole === 'TEACHER' && (
+                  <Form.Item label="Ваши группы">
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                      {profileData?.groupNames?.map(g => (
+                        <span key={g} style={{ background: '#f5f5f5', padding: '4px 10px', borderRadius: '4px', fontSize: '12px', border: '1px solid #d9d9d9' }}>{g}</span>
+                      )) || '—'}
+                    </div>
+                  </Form.Item>
+                )}
+
+                <Divider style={{ margin: '12px 0' }} />
+                <Form.Item label="Изменить пароль" name="password" extra="Минимум 5 символов, A-Z, a-z, 0-9"><Input.Password placeholder="Новый пароль" /></Form.Item>
+                <Form.Item label="Повторите новый пароль" name="confirmPassword"><Input.Password placeholder="Повторите новый пароль" /></Form.Item>
+
+                <Form.Item style={{ marginBottom: 0 }}><Button type="primary" htmlType="submit" block>Сохранить изменения</Button></Form.Item>
+              </Form>
+            </Card>
+
+            {/* Карточка 2: Списки для Студента */}
+            {userRole === 'STUDENT' && (
+              <Card title="Пользователи системы" bordered={false} style={{ borderRadius: '16px', boxShadow: '0 4px 12px rgba(0,0,0,0.04)' }}>
+                <Title level={5} style={{ marginTop: 0, color: '#1890ff' }}>Преподаватели</Title>
+                {teachers.length === 0 ? <Text type="secondary">Нет доступных преподавателей</Text> :
+                  teachers.map(t => renderUserRow(t.fio, t.phoneNumber || 'teacher', 'Преподаватель'))}
+
+                <Divider style={{ margin: '16px 0' }} />
+
+                <Title level={5} style={{ color: '#52c41a' }}>Студенты вашей группы</Title>
+                {students.length === 0 ? <Text type="secondary">Нет доступных студентов</Text> :
+                  students.map(s => renderUserRow(s.fio, s.groupName || 'student', 'Студент'))}
+              </Card>
             )}
-          </Tabs>
-        </Card>
 
-        <Modal title="Редактирование студента" open={isStudentModalOpen} onOk={studentForm.submit} onCancel={() => setIsStudentModalOpen(false)}>
-          <Form form={studentForm} layout="vertical" onFinish={handleUpdateStudent}>
-            <Form.Item name="fio" label="ФИО" rules={[{ required: true }]}><Input /></Form.Item>
-            <Form.Item name="phoneNumber" label="Телефон"><Input /></Form.Item>
-            {currentUser?.role !== 'STUDENT' && <Form.Item name="groupName" label="Группа"><Input /></Form.Item>}
-          </Form>
-        </Modal>
+            {/* Карточка 2: Списки для Преподавателя */}
+            {userRole === 'TEACHER' && (
+              <Card title="Студенты по группам" bordered={false} style={{ borderRadius: '16px', boxShadow: '0 4px 12px rgba(0,0,0,0.04)' }}>
+                <div style={{ marginBottom: '16px' }}>
+                  <Text style={{ marginRight: '10px' }}>Выберите группу:</Text>
+                  <Select style={{ width: '160px' }} value={selectedGroup} onChange={value => setSelectedGroup(value)} placeholder="Группа">
+                    {profileData?.groupNames?.map(g => (
+                      <Select.Option key={g} value={g}>{g}</Select.Option>
+                    ))}
+                  </Select>
+                </div>
 
-        <Modal title="Редактирование преподавателя" open={isTeacherModalOpen} onOk={teacherForm.submit} onCancel={() => setIsTeacherModalOpen(false)}>
-          <Form form={teacherForm} layout="vertical" onFinish={handleUpdateTeacher}>
-            <Form.Item name="fio" label="ФИО" rules={[{ required: true }]}><Input /></Form.Item>
-            <Form.Item name="phoneNumber" label="Телефон"><Input /></Form.Item>
-            {currentUser?.role === 'ADMIN' && (
-              <Form.Item name="groupNames" label="Группы (через запятую)"><Input placeholder="VM-21, VM-22" /></Form.Item>
+                <Divider style={{ margin: '12px 0' }} />
+
+                {students.filter(s => s.groupName === selectedGroup).length === 0 ? (
+                  <Text type="secondary">В этой группе пока нет зарегистрированных студентов</Text>
+                ) : (
+                  students.filter(s => s.groupName === selectedGroup).map(s => renderUserRow(s.fio, s.phoneNumber || 'student', 'Студент'))
+                )}
+              </Card>
             )}
-          </Form>
-        </Modal>
-
+          </>
+        )}
       </div>
     </div>
   );

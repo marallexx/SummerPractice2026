@@ -1,9 +1,14 @@
 package dev.maralex.dto;
 
+import dev.maralex.validation.ValidPhone;
+import jakarta.validation.constraints.NotBlank;
+
 public class StudentDto {
     private Long id;
+    @NotBlank(message = "ФИО не может быть пустым")
     private String fio;
     private String groupName;
+    @ValidPhone
     private String phoneNumber;
 
     public Long getId() { return id; }

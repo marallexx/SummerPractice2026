@@ -11,6 +11,7 @@ import dev.maralex.repositories.StudentRepository;
 import dev.maralex.repositories.TeacherRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -27,15 +28,15 @@ public class StudentService {
     @Autowired
     private StudentMapper studentMapper;
 
-    public List<StudentDto> getStudentsForCurrentUser(Role currentUserRole, Long currentUserId) {
+    public List<StudentDto> getStudentsForCurrentUser(Role currentUserRole, String username) {
 
         if (currentUserRole == Role.ADMIN) {
             return studentMapper.toDtoList((List<StudentEntity>) studentRepository.findAll());
         }
 
         if (currentUserRole == Role.TEACHER) {
-            TeacherEntity teacher = teacherRepository.findById(currentUserId)
-                    .orElseThrow(() -> new RuntimeException("Преподаватель не найден"));
+            TeacherEntity teacher = teacherRepository.findByUserUsername(username)
+                    .orElseThrow(() -> new RuntimeException("Преподаватель не найден для пользователя: " + username));
 
             List<Long> teacherGroupIds = teacher.getGroups().stream()
                     .map(GroupEntity::getId)
@@ -45,8 +46,8 @@ public class StudentService {
         }
 
         if (currentUserRole == Role.STUDENT) {
-            StudentEntity student = studentRepository.findById(currentUserId)
-                    .orElseThrow(() -> new RuntimeException("Студент не найден"));
+            StudentEntity student = studentRepository.findByUserUsername(username)
+                    .orElseThrow(() -> new RuntimeException("Студент не найден для пользователя: " + username));
 
             return studentMapper.toDtoList(studentRepository.findAllByGroupId(student.getGroup().getId()));
         }
@@ -54,27 +55,44 @@ public class StudentService {
         throw new RuntimeException("Неизвестная роль");
     }
 
-    public StudentDto updateStudent(StudentDto dto, Role currentUserRole, Long currentUserId) {
+    @Transactional
+    public StudentDto updateStudent(StudentDto dto, Role currentUserRole, String username) {
+        StudentEntity entityToUpdate;
 
-        if (currentUserRole == Role.STUDENT && !dto.getId().equals(currentUserId)) {
-            throw new RuntimeException("Студент может редактировать только информацию о себе!");
-        }
-
-        if (currentUserRole == Role.TEACHER) {
-            TeacherEntity teacher = teacherRepository.findById(currentUserId)
-                    .orElseThrow(() -> new RuntimeException("Преподаватель не найден"));
-
-            StudentEntity targetStudent = studentRepository.findById(dto.getId())
-                    .orElseThrow(() -> new RuntimeException("Редактируемый студент не найден"));
-
-            boolean belongsToTeacher = teacher.getGroups().contains(targetStudent.getGroup());
-            if (!belongsToTeacher) {
-                throw new RuntimeException("Преподаватель может редактировать только студентов из своих групп!");
+        if (dto.getId() == 0 || dto.getId() == null) {
+            if (currentUserRole != Role.STUDENT) {
+                throw new RuntimeException("Только студент может настраивать свой собственный профиль по умолчанию!");
             }
-        }
+            entityToUpdate = studentRepository.findByUserUsername(username)
+                    .orElseThrow(() -> new RuntimeException("Профиль студента для текущего пользователя не найден"));
 
-        StudentEntity entityToUpdate = studentRepository.findById(dto.getId())
-                .orElseThrow(() -> new RuntimeException("Студент не найден"));
+            dto.setId(entityToUpdate.getId());
+        } else {
+            if (currentUserRole == Role.STUDENT) {
+                StudentEntity currentStudent = studentRepository.findByUserUsername(username)
+                        .orElseThrow(() -> new RuntimeException("Студент не найден"));
+
+                if (!dto.getId().equals(currentStudent.getId())) {
+                    throw new RuntimeException("Студент может редактировать только информацию о себе!");
+                }
+            }
+
+            if (currentUserRole == Role.TEACHER) {
+                TeacherEntity teacher = teacherRepository.findByUserUsername(username)
+                        .orElseThrow(() -> new RuntimeException("Преподаватель не найден"));
+
+                StudentEntity targetStudent = studentRepository.findById(dto.getId())
+                        .orElseThrow(() -> new RuntimeException("Редактируемый студент не найден"));
+
+                boolean belongsToTeacher = teacher.getGroups().contains(targetStudent.getGroup());
+                if (!belongsToTeacher) {
+                    throw new RuntimeException("Преподаватель может редактировать только студентов из своих групп!");
+                }
+            }
+
+            entityToUpdate = studentRepository.findById(dto.getId())
+                    .orElseThrow(() -> new RuntimeException("Студент не найден"));
+        }
 
         entityToUpdate.setFio(dto.getFio());
         entityToUpdate.setPhoneNumber(dto.getPhoneNumber());

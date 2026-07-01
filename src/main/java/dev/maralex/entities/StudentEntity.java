@@ -20,6 +20,11 @@ public class StudentEntity {
         this.phoneNumber = phoneNumber;
     }
 
+    public StudentEntity(String fio, String phoneNumber) {
+        this.fio = fio;
+        this.phoneNumber = phoneNumber;
+    }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -33,10 +38,9 @@ public class StudentEntity {
     @JoinColumn(name = "group_id")
     private GroupEntity group;
 
-    public StudentEntity(String fio, String phoneNumber) {
-        this.fio = fio;
-        this.phoneNumber = phoneNumber;
-    }
+    @OneToOne(cascade = CascadeType.ALL)
+    @JoinColumn(name = "user_id", referencedColumnName = "id")
+    private UserEntity user;
 
     public Long getId() {
         return id;
@@ -65,4 +69,8 @@ public class StudentEntity {
     public void setPhoneNumber(String phoneNumber) {
         this.phoneNumber = phoneNumber;
     }
+
+    public UserEntity getUser() { return user; }
+
+    public void setUser(UserEntity user) { this.user = user; }
 }

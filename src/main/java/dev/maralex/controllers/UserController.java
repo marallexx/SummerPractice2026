@@ -5,6 +5,7 @@ import dev.maralex.entities.Role;
 import dev.maralex.repositories.StudentRepository;
 import dev.maralex.repositories.TeacherRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
@@ -22,6 +23,7 @@ public class UserController {
     private TeacherRepository teacherRepository;
 
     @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public List<UserDto> getAllUsers() {
         List<UserDto> users = new ArrayList<>();
 

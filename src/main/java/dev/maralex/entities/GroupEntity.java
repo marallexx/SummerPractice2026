@@ -28,9 +28,7 @@ public class GroupEntity {
         this.teachers = teachers;
     }
 
-    public GroupEntity() {
-
-    }
+    public GroupEntity() { }
 
     public void setId(Long id) {
         this.id = id;
