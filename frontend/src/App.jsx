@@ -8,7 +8,7 @@ const { Text, Title } = Typography;
 const API_AUTH = 'http://localhost:8080/api/auth';
 const API_BASE = 'http://localhost:8080/api/v1';
 
-// Настройка глобального времени отображения алертов на 4 секунды
+// Настройка глобального времени отображения алертов
 message.config({
   duration: 4,
   maxCount: 3,
