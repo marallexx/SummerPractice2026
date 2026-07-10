@@ -67,10 +67,6 @@ public class RegistrationRequestService {
         this.ttlHours = ttlHours;
     }
 
-    /**
-     * Imports all valid rows as registration requests. Syntax and business validation are atomic:
-     * when at least one CSV row is invalid, no request is created and no email is sent.
-     */
     @Transactional
     public RegistrationImportResponse importCsv(MultipartFile file) {
         List<RegistrationCandidate> candidates = parseAndValidateCsv(file);
@@ -202,7 +198,7 @@ public class RegistrationRequestService {
         return new RegistrationConfirmationResponse("Регистрация успешно завершена", username);
     }
 
-    /** Runs every 15 minutes. Expired requests are retained for audit but cannot be confirmed. */
+   
     @Scheduled(fixedDelayString = "${app.registration.expiration-check-ms:900000}")
     @Transactional
     public void revokeExpiredRequests() {
