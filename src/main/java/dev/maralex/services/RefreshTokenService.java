@@ -29,9 +29,9 @@ public class RefreshTokenService {
         var user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("Пользователь не найден: " + username));
 
-        refreshTokenRepository.deleteByUser(user);
+        RefreshTokenEntity refreshToken = refreshTokenRepository.findByUser(user)
+                .orElseGet(RefreshTokenEntity::new);
 
-        RefreshTokenEntity refreshToken = new RefreshTokenEntity();
         refreshToken.setUser(user);
         refreshToken.setExpiryDate(Instant.now().plusMillis(refreshExpirationMs));
         refreshToken.setToken(UUID.randomUUID().toString());

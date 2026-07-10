@@ -10,5 +10,6 @@ import java.util.Optional;
 @Repository
 public interface RefreshTokenRepository extends CrudRepository<RefreshTokenEntity, Long> {
     Optional<RefreshTokenEntity> findByToken(String token);
+    Optional<RefreshTokenEntity> findByUser(UserEntity user);
     void deleteByUser(UserEntity user);
 }
