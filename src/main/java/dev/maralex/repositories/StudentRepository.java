@@ -13,4 +13,6 @@ public interface StudentRepository extends CrudRepository<StudentEntity, Long> {
     Optional<StudentEntity> findByUserUsername(String username);
 
     boolean existsByFio(String fio);
+
+    boolean existsByGroupId(Long groupId);
 }

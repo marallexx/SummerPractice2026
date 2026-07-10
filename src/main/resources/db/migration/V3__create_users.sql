@@ -9,4 +9,10 @@ CREATE TABLE users (
 
 -- Тестовый Admin с паролем Admin1 и добавленным email
 INSERT INTO users (username, email, role, password, enabled)
-VALUES ('admin', 'admin@soap.dev', 'ADMIN', '$2a$10$X5ptY7OfUvI9sz7Sn.t8Ge8v8Z9X2p2fghg9e8Mv99vE6Wv7w/u1i', true);
+VALUES (
+    'admin',
+    'admin@soap.dev',
+    'ADMIN',
+    '$2y$10$fhVXsnPgotCES7ZSurXtWeDAIpXzGb2.muqkjehY1sd1oGC2avWmi',
+    true
+);

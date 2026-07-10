@@ -5,11 +5,17 @@ import jakarta.validation.constraints.NotBlank;
 
 public class StudentDto {
     private Long id;
+
     @NotBlank(message = "ФИО не может быть пустым")
     private String fio;
+
     private String groupName;
+
     @ValidPhone
     private String phoneNumber;
+
+    /** True only for the profile that belongs to the authenticated user. */
+    private boolean currentUser;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -22,4 +28,7 @@ public class StudentDto {
 
     public String getPhoneNumber() { return phoneNumber; }
     public void setPhoneNumber(String phoneNumber) { this.phoneNumber = phoneNumber; }
+
+    public boolean isCurrentUser() { return currentUser; }
+    public void setCurrentUser(boolean currentUser) { this.currentUser = currentUser; }
 }

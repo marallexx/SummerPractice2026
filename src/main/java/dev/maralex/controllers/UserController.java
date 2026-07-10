@@ -1,42 +1,32 @@
 package dev.maralex.controllers;
 
-import dev.maralex.dto.UserDto;
-import dev.maralex.entities.Role;
-import dev.maralex.repositories.StudentRepository;
-import dev.maralex.repositories.TeacherRepository;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.*;
-
-import java.util.ArrayList;
-import java.util.List;
+import dev.maralex.dto.ChangePasswordRequest;
+import dev.maralex.services.UserService;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/users")
 @CrossOrigin(origins = "*")
 public class UserController {
 
-    @Autowired
-    private StudentRepository studentRepository;
+    private final UserService userService;
 
-    @Autowired
-    private TeacherRepository teacherRepository;
+    public UserController(UserService userService) {
+        this.userService = userService;
+    }
 
-    @GetMapping
-    @PreAuthorize("hasRole('ADMIN')")
-    public List<UserDto> getAllUsers() {
-        List<UserDto> users = new ArrayList<>();
-
-        users.add(new UserDto(1337L, "Администратор", Role.ADMIN));
-
-        teacherRepository.findAll().forEach(t ->
-                users.add(new UserDto(t.getId(), t.getFio() + " (Преподаватель)", Role.TEACHER))
-        );
-
-        studentRepository.findAll().forEach(s ->
-                users.add(new UserDto(s.getId(), s.getFio() + " (Студент)", Role.STUDENT))
-        );
-
-        return users;
+    @PutMapping("/me/password")
+    public ResponseEntity<Void> changeOwnPassword(@Valid @RequestBody ChangePasswordRequest request,
+                                                   @AuthenticationPrincipal UserDetails userDetails) {
+        userService.changeOwnPassword(userDetails.getUsername(), request);
+        return ResponseEntity.noContent().build();
     }
 }

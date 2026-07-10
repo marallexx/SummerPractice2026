@@ -1,7 +1,3 @@
-ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(100);
-
-ALTER TABLE users ADD CONSTRAINT users_email_unique UNIQUE (email);
-
 ALTER TABLE users ADD CONSTRAINT check_email_format
     CHECK (email ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$');
 

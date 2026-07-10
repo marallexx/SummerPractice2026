@@ -1,6 +1,6 @@
 .gradle/
 /build/
-
+frontend/node_modules/
 .idea/
 *.iml
 

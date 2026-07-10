@@ -1,52 +1,59 @@
 services:
-
   postgres:
     image: postgres:17
     container_name: postgres-db
-
     environment:
       POSTGRES_DB: practice
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-
     ports:
       - "5432:5432"
-
     volumes:
       - pgdata:/var/lib/postgresql/data
-
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
       timeout: 5s
       retries: 10
 
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
 
   app:
     build: .
     container_name: spring-app
-
     ports:
       - "8080:8080"
-
     depends_on:
       postgres:
         condition: service_healthy
-
+      mailpit:
+        condition: service_started
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/practice
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
 
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+      MAIL_SMTP_AUTH: "false"
+      MAIL_SMTP_STARTTLS: "false"
+
+      APP_MAIL_FROM: no-reply@students.local
+      APP_REGISTRATION_FRONTEND_URL: http://localhost:3000/
+      APP_REGISTRATION_TTL_HOURS: 24
+
   frontend:
     build:
       context: ./frontend
+      dockerfile: Dockerfile
     container_name: react-frontend
     ports:
       - "3000:3000"
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
     depends_on:
       - app
 

@@ -1,13 +1,13 @@
 -- Пароль для всех (кроме admin): Password123
--- Хэш: $2a$10$7R3g9pQ6rP71S0M1K8X5OexwU1v8vH2J8wK3bY9hZzM9Z.e1yX2qS
+-- Хэш: $2y$10$NsywNuTJ7tO40Hq1Wpz7KOG8biMvjUqPc0sHSLNwbOY5h4j7viq.W
 
 INSERT INTO users (username, email, password, role, enabled)
 VALUES
-('petrov_ai', 'petrov@soap.com', '$2a$10$7R3g9pQ6rP71S0M1K8X5OexwU1v8vH2J8wK3bY9hZzM9Z.e1yX2qS', 'TEACHER', true),
-('ivanova_cv', 'ivanova@soap.com', '$2a$10$7R3g9pQ6rP71S0M1K8X5OexwU1v8vH2J8wK3bY9hZzM9Z.e1yX2qS', 'TEACHER', true),
-('smirnov_da', 'smirnov@ssoap.com', '$2a$10$7R3g9pQ6rP71S0M1K8X5OexwU1v8vH2J8wK3bY9hZzM9Z.e1yX2qS', 'STUDENT', true),
-('kuznecov_ma', 'kuznecov@soap.com', '$2a$10$7R3g9pQ6rP71S0M1K8X5OexwU1v8vH2J8wK3bY9hZzM9Z.e1yX2qS', 'STUDENT', true),
-('popova_ea', 'popova@soap.com', '$2a$10$7R3g9pQ6rP71S0M1K8X5OexwU1v8vH2J8wK3bY9hZzM9Z.e1yX2qS', 'STUDENT', true)
+('petrov_ai', 'petrov@soap.com', '$2y$10$NsywNuTJ7tO40Hq1Wpz7KOG8biMvjUqPc0sHSLNwbOY5h4j7viq.W', 'TEACHER', true),
+('ivanova_cv', 'ivanova@soap.com', '$2y$10$NsywNuTJ7tO40Hq1Wpz7KOG8biMvjUqPc0sHSLNwbOY5h4j7viq.W', 'TEACHER', true),
+('smirnov_da', 'smirnov@ssoap.com', '$2y$10$NsywNuTJ7tO40Hq1Wpz7KOG8biMvjUqPc0sHSLNwbOY5h4j7viq.W', 'STUDENT', true),
+('kuznecov_ma', 'kuznecov@soap.com', '$2y$10$NsywNuTJ7tO40Hq1Wpz7KOG8biMvjUqPc0sHSLNwbOY5h4j7viq.W', 'STUDENT', true),
+('popova_ea', 'popova@soap.com', '$2y$10$NsywNuTJ7tO40Hq1Wpz7KOG8biMvjUqPc0sHSLNwbOY5h4j7viq.W', 'STUDENT', true)
 ON CONFLICT (username) DO NOTHING;
 
 INSERT INTO groups (name)

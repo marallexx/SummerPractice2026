@@ -10,9 +10,11 @@ import java.util.List;
 public interface StudentMapper {
 
     @Mapping(source = "group.name", target = "groupName")
+    @Mapping(target = "currentUser", ignore = true)
     StudentDto toDto(StudentEntity entity);
 
     @Mapping(target = "group", ignore = true)
+    @Mapping(target = "user", ignore = true)
     StudentEntity toEntity(StudentDto dto);
 
     List<StudentDto> toDtoList(List<StudentEntity> entities);
