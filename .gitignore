@@ -3,6 +3,8 @@
 frontend/node_modules/
 .idea/
 *.iml
+*.zip
+/package-lock.json
 
 out/
 
